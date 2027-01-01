@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;height:100%;background:#20243a;overflow:hidden}</style>
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}
+</script></head><body>
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+const params = new URLSearchParams(location.search);
+const name = params.get("m") || "dark-castle";
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x20243a);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x404050, 1.1));
+const d = new THREE.DirectionalLight(0xffffff, 1.4); d.position.set(3,5,2); scene.add(d);
+const cam = new THREE.PerspectiveCamera(50, innerWidth/innerHeight, 0.1, 5000);
+new GLTFLoader().load("models/_cand/"+name+".glb", (g)=>{
+  scene.add(g.scene);
+  const box = new THREE.Box3().setFromObject(g.scene);
+  const size = box.getSize(new THREE.Vector3()); const c = box.getCenter(new THREE.Vector3());
+  const maxd = Math.max(size.x,size.y,size.z);
+  cam.position.set(c.x + maxd*0.9, c.y + maxd*0.6, c.z + maxd*1.1);
+  cam.lookAt(c);
+  renderer.render(scene, cam);
+  window.__done = true;
+}, undefined, (e)=>{ window.__done = "ERR:"+e; });
+</script></body></html>
