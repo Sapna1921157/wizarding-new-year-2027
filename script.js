@@ -398,18 +398,14 @@ function buildFlyers(center, count, radius, baseY, houseColors) {
   return group;
 }
 
-/* scatter warm lit-window glows + an interior light around a placed building */
-function addWarmWindows(world, x, z, radius, topY, count, withLight) {
+/* scatter warm lit-window glows around a placed building (glow sprites only — no
+   per-building point lights; many dynamic lights tank the framerate) */
+function addWarmWindows(world, x, z, radius, topY, count) {
   for (let i = 0; i < count; i++) {
     const a = rand(0, Math.PI * 2);
     const gl = makeGlowSprite(0xffc070, rand(3.5, 5.5), 0.9);
     gl.position.set(x + Math.cos(a) * radius, rand(topY * 0.25, topY * 0.8), z + Math.sin(a) * radius);
     world.add(gl);
-  }
-  if (withLight) {
-    const light = new THREE.PointLight(0xffb060, 2.6, radius * 3.2, 2);
-    light.position.set(x, topY * 0.5, z);
-    world.add(light);
   }
 }
 
@@ -432,10 +428,10 @@ function fillGrounds(world, models) {
   const postMat = new THREE.MeshStandardMaterial({ color: 0x1f1a14, roughness: 0.9 });
 
   // scattered pines across the whole grounds (the main "fill")
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < 38; i++) {
     const x = rand(-950, 950), z = rand(-950, 560);
     if (!ok(x, z)) continue;
-    placeClone(world, models.tree, x, z, { scale: rand(0.7, 1.7), rotY: rand(0, 6.28) });
+    placeClone(world, models.tree, x, z, { scale: rand(0.8, 1.8), rotY: rand(0, 6.28) });
   }
   // boulders / rocks
   for (let i = 0; i < 55; i++) {
@@ -481,11 +477,8 @@ function fillGrounds(world, models) {
       const lx = a.x + (b.x - a.x) * t + 11, lz = a.z + (b.z - a.z) * t + 11;
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 16, 6), postMat);
       pole.position.set(lx, 8, lz); world.add(pole);
-      const glow = makeGlowSprite(0xffcf87, 7, 0.9); glow.position.set(lx, 17, lz); world.add(glow);
-      if (lightBudget > 0 && i % 2 === 0) {
-        const light = new THREE.PointLight(0xffb86a, 2.2, 60, 2);
-        light.position.set(lx, 16, lz); world.add(light); lightBudget--;
-      }
+      const glow = makeGlowSprite(0xffcf87, 7, 0.9); glow.position.set(lx, 17, lz); world.add(glow); // glow only — no dynamic light
+
     }
   }
 }
@@ -508,7 +501,10 @@ function buildWorld(models) {
   // ---- the castle (hero) on its crag, with warm-lit windows ----
   let castleObj = placeClone(world, models.castle, W.castle.x, W.castle.z, { rotY: 0 });
   if (!castleObj) { castleObj = buildFallbackCastle(); world.add(castleObj); }
-  addWarmWindows(world, W.castle.x, W.castle.z, 95, 130, 22, true);
+  addWarmWindows(world, W.castle.x, W.castle.z, 95, 130, 12);
+  // the ONLY dynamic lights in the scene (2) — warm glow on the hero castle
+  const cl1 = new THREE.PointLight(0xffb060, 3, 260, 2); cl1.position.set(W.castle.x, 60, W.castle.z + 40); world.add(cl1);
+  const cl2 = new THREE.PointLight(0xffb060, 2.4, 240, 2); cl2.position.set(W.castle.x, 90, W.castle.z - 40); world.add(cl2);
 
   // ---- Clock Tower, JOINED to the castle by a grand stone viaduct ----
   world.add(buildClockTower(W.clocktower.x, W.clocktower.z));
@@ -566,10 +562,10 @@ function buildWorld(models) {
     new THREE.MeshStandardMaterial({ color: 0x0e1410, roughness: 1 }));
   forestGround.rotation.x = -Math.PI / 2; forestGround.position.set(WORLD.forest.x, -0.2, WORLD.forest.z);
   forestGround.scale.set(1, 0.8, 1); forestGround.receiveShadow = true; world.add(forestGround);
-  for (let i = 0; i < 50; i++) {
+  for (let i = 0; i < 34; i++) {
     placeClone(world, models.tree,
       WORLD.forest.x + rand(-260, 260), WORLD.forest.z + rand(-210, 210),
-      { scale: rand(1.1, 2.1), rotY: rand(0, Math.PI * 2) });
+      { scale: rand(1.2, 2.2), rotY: rand(0, Math.PI * 2) });
   }
   for (let i = 0; i < 8; i++) {
     placeClone(world, models.tree, WORLD.hagrid.x + rand(-120, 120), WORLD.hagrid.z + rand(-100, 100), { scale: rand(0.9, 1.5), rotY: rand(0, 6.28) });
@@ -696,7 +692,7 @@ function buildSkyRig() {
 }
 
 /* ---------------- snow + sparkle particle rigs ---------------- */
-function createSnowRig(count = 650, half = 80, topY = 75, bottomY = -5) {
+function createSnowRig(count = 420, half = 80, topY = 75, bottomY = -5) {
   const rig = new THREE.Group();
   const positions = new Float32Array(count * 3);
   const speeds = new Float32Array(count);
@@ -763,7 +759,7 @@ function updateSparkleRig(rig, dt, t) {
 }
 
 /* ---------------- drifting ground mist (big soft sprites near the ground) ---------------- */
-function createMistRig(count = 14, half = 180) {
+function createMistRig(count = 6, half = 180) {
   const rig = new THREE.Group();
   const puffs = [];
   for (let i = 0; i < count; i++) {
@@ -968,7 +964,7 @@ function buildGround() {
 /* ---------------- renderer / composer ---------------- */
 function makeRenderer(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.98; // moodier, film-like
